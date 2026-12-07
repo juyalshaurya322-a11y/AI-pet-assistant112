@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>EMO Companion</title>
+<style>
+  :root {
+    --bg: transparent;
+    --surface: rgba(11, 23, 39, 0.94);
+    --surface-border: rgba(77, 238, 234, 0.34);
+    --text: #f0fbff;
+    --muted: #9bb9c7;
+    --cyan: #4deeea;
+    --gold: #ffd166;
+    --pink: #ff6b9d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  .overlay-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .pet-shell {
+    position: absolute;
+    width: 224px;
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .speech-tag {
+    max-width: 214px;
+    padding: 4px 10px;
+    margin-bottom: 2px;
+    border-radius: 10px;
+    background: rgba(11, 30, 46, 0.92);
+    border: 1.5px solid var(--cyan);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+  #emoCanvas {
+    width: 220px;
+    height: 220px;
+    cursor: grab;
+    touch-action: none;
+    display: block;
+  }
+  #emoCanvas:active { cursor: grabbing; }
+  .mini-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: -6px;
+    padding: 4px 6px;
+    border-radius: 12px;
+    background: rgba(9, 19, 32, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  }
+  .mini-btn {
+    border: none;
+    background: rgba(30, 58, 95, 0.85);
+    color: var(--text);
+    border-radius: 8px;
+    min-width: 30px;
+    height: 28px;
+    padding: 0 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mini-btn.active {
+    background: #0e7490;
+    outline: 1.5px solid var(--cyan);
+  }
+  .mini-btn:active { transform: scale(0.95); }
+
+  .drawer {
+    position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    width: min(94vw, 390px);
+    max-height: 82vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: 16px;
+    padding: 12px;
+    pointer-events: auto;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+    display: none;
+    z-index: 40;
+  }
+  .drawer.open { display: block; }
+  .drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .drawer-title {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .row {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    flex: 1;
+    min-width: 70px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: #142c47;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.primary {
+    background: #0891b2;
+    border-color: #22d3ee;
+    color: #04131c;
+  }
+  .btn:active { opacity: 0.88; }
+  input, textarea {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid #2b547a;
+    background: #091728;
+    color: var(--text);
+    font-size: 12px;
+    font-family: inherit;
+  }
+  .note-out {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #b5ffff;
+    white-space: pre-wrap;
+    max-height: 110px;
+    overflow-y: auto;
+  }
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+</style>
+</head>
+<body>
+<div class="overlay-root" id="root">
+  <div class="pet-shell" id="petShell">
+    <div class="speech-tag" id="speechTag">Calm &amp; watching touch 👀</div>
+    <canvas id="emoCanvas" width="240" height="240"></canvas>
+    <div class="mini-bar" id="miniBar">
+      <button class="mini-btn" onclick="setMode('dance')" title="Dance">🕺</button>
+      
+      <button class="mini-btn" onclick="setMode('walk')" title="Boss Walk">😎</button>
+      <button class="mini-btn" onclick="setMode('study')" title="Study">✍️</button>
+      <button class="mini-btn" onclick="toggleDrawer()" title="Menu &amp; Study Hub">☰</button>
+    </div>
+  </div>
+
+  <div class="drawer" id="drawer">
+    <div class="drawer-head">
+      <div class="drawer-title">EMO Companion — Hub</div>
+      <div style="display:flex;gap:6px;">
+        <button class="mini-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
+        <button class="mini-btn" id="ecoBtn" onclick="toggleEco()">🔋 Eco</button>
+        <button class="mini-btn" onclick="snapBottom()">⬇️</button>
+        <button class="mini-btn" onclick="toggleDrawer(false)">✕</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" onclick="setMode('idle')">😌 Calm</button>
+      <button class="btn" onclick="setMode('dance')">🕺 Dance</button>
+      
+      <button class="btn" onclick="setMode('walk')">😎 Boss Walk</button>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="setMode('study')">✍️ Study</button>
+      <button class="btn" onclick="setMode('movie')">🍿 Popcorn</button>
+      <button class="btn" onclick="setMode('cad')">📐 CAD 3D</button>
+      <button class="btn" onclick="startFocus25()">⏱️ 25m Focus</button>
+    </div>
+
+    <input id="topicInp" placeholder="Study topic (e.g., Mechanics, Physics)" />
+    <textarea id="noteInp" rows="2" placeholder="Save a quick study note or ask Gemini..."></textarea>
+
+    <div class="row">
+      <button class="btn primary" onclick="saveNote()">💾 Save Note</button>
+      <button class="btn" onclick="exportMd()">📓 Export .md</button>
+      <button class="btn" onclick="askGemini(false)">🧠 Ask Gemini</button>
+      <button class="btn" onclick="askGemini(true)">🔍 Search</button>
+    </div>
+
+    <div class="note-out" id="noteOut">Saved locally. Zero background data usage.</div>
+
+    <div class="toggle-row">
+      <span>Auto-open after device restart</span>
+      <button class="mini-btn active" id="bootBtn" onclick="toggleAutoBoot()">ON</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const IS_TRANSPARENT = true;
+  const DEFAULT_ANCHOR = "bottom-center";
+  const hasNative = typeof window.AndroidOverlay !== "undefined";
+
+  const petShell = document.getElementById("petShell");
+  const canvas = document.getElementById("emoCanvas");
+  const ctx = canvas.getContext("2d");
+  const speechTag = document.getElementById("speechTag");
+  const drawer = document.getElementById("drawer");
+  const ecoBtn = document.getElementById("ecoBtn");
+  const soundBtn = document.getElementById("soundBtn");
+  const bootBtn = document.getElementById("bootBtn");
+  const noteOut = document.getElementById("noteOut");
+
+  let eco = localStorage.getItem("emo_eco") !== null ? localStorage.getItem("emo_eco") === "1" : true;
+  let soundOn = localStorage.getItem("emo_sound") !== null ? localStorage.getItem("emo_sound") === "1" : true;
+  let autoBoot = localStorage.getItem("emo_autoboot") !== "0";
+
+  let mode = "idle";
+  let modeUntil = 0;
+  let focusEnd = 0;
+  let eyeX = 0, eyeY = 0;
+  let blinkUntil = 0, nextBlink = performance.now() + 3000;
+  let audioCtx = null;
+
+  function syncButtons() {
+    ecoBtn.textContent = eco ? "🔋 Eco" : "⚡ Full";
+    soundBtn.textContent = soundOn ? "🔊" : "🔇";
+    bootBtn.textContent = autoBoot ? "ON" : "OFF";
+    bootBtn.classList.toggle("active", autoBoot);
+    if (hasNative && typeof window.AndroidOverlay.setBootAutoStartEnabled === "function") {
+      try {
+        autoBoot = !!window.AndroidOverlay.isBootAutoStartEnabled();
+        bootBtn.textContent = autoBoot ? "ON" : "OFF";
+        bootBtn.classList.toggle("active", autoBoot);
+      } catch (e) {}
+    }
+  }
+
+  function playTone(freq0, freq1, dur, gainVal) {
+    if (!soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      const now = audioCtx.currentTime;
+      osc.frequency.setValueAtTime(freq0, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq1), now + dur);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(gainVal || 0.08, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function playSfx(kind) {
+    if (kind === "dance") {
+      playTone(440, 660, 0.14, 0.08);
+      setTimeout(() => playTone(660, 880, 0.16, 0.08), 110);
+    } else if (kind === "rifle") {
+      playTone(220, 65, 0.14, 0.11);
+    } else if (kind === "walk") {
+      playTone(190, 320, 0.22, 0.09);
+    } else if (kind === "boop") {
+      playTone(580, 880, 0.12, 0.07);
+    } else {
+      playTone(340, 520, 0.09, 0.06);
+    }
+  }
+
+  function setStatus(txt, borderCol) {
+    speechTag.textContent = txt;
+    speechTag.style.borderColor = borderCol || "#4deeea";
+  }
+
+  window.setMode = function(m) {
+    mode = m;
+    modeUntil = m === "idle" ? 0 : performance.now() + 7000;
+    if (m === "dance") { setStatus("Dancing on beat! 🕺🎶", "#ff6b9d"); playSfx("dance"); }
+    else if (m === "rifle") { setStatus("Rifle burst! 🔫💥", "#ffd166"); playSfx("rifle"); }
+    else if (m === "walk") { setStatus("Boss swagger walk! 😎👑", "#ff9f43"); playSfx("walk"); }
+    else if (m === "study") { setStatus("Taking study notes ✍️📘", "#ffd166"); playSfx("boop"); }
+    else if (m === "movie") { setStatus("Movie popcorn time! 🍿", "#ff9f43"); playSfx("boop"); }
+    else if (m === "cad") { setStatus("Drafting 3D blueprint 📐", "#4deeea"); playSfx("boop"); }
+    else { setStatus("Calm & watching touch 👀", "#4deeea"); }
+  };
+
+  window.startFocus25 = function() {
+    focusEnd = performance.now() + 25 * 60 * 1000;
+    window.setMode("study");
+  };
+
+  window.toggleEco = function() {
+    eco = !eco;
+    localStorage.setItem("emo_eco", eco ? "1" : "0");
+    syncButtons();
+  };
+
+  window.toggleSound = function() {
+    soundOn = !soundOn;
+    localStorage.setItem("emo_sound", soundOn ? "1" : "0");
+    syncButtons();
+    if (soundOn) playSfx("boop");
+  };
+
+  window.toggleAutoBoot = function() {
+    autoBoot = !autoBoot;
+    localStorage.setItem("emo_autoboot", autoBoot ? "1" : "0");
+    if (hasNative && typeof window.AndroidOverlay.setBootAutoStartEnabled === "function") {
+      try { window.AndroidOverlay.setBootAutoStartEnabled(autoBoot); } catch (e) {}
+    }
+    syncButtons();
+  };
+
+  window.toggleDrawer = function(force) {
+    const next = typeof force === "boolean" ? force : !drawer.classList.contains("open");
+    drawer.classList.toggle("open", next);
+    if (hasNative && typeof window.AndroidOverlay.setExpanded === "function") {
+      try { window.AndroidOverlay.setExpanded(next); } catch (e) {}
+    }
+  };
+
+  function applyBrowserAnchor() {
+    if (hasNative) {
+      petShell.style.left = "50%";
+      petShell.style.top = "4px";
+      petShell.style.bottom = "auto";
+      petShell.style.transform = "translateX(-50%)";
+      return;
+    }
+    const saved = localStorage.getItem("emo_pos");
+    if (saved) {
+      try {
+        const p = JSON.parse(saved);
+        petShell.style.left = p.x + "px";
+        petShell.style.top = p.y + "px";
+        petShell.style.bottom = "auto";
+        petShell.style.transform = "none";
+        return;
+      } catch (e) {}
+    }
+    snapBottom();
+  }
+
+  window.snapBottom = function() {
+    localStorage.removeItem("emo_pos");
+    if (hasNative && typeof window.AndroidOverlay.snapToBottom === "function") {
+      try { window.AndroidOverlay.snapToBottom(); return; } catch (e) {}
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let nx = Math.max(8, (vw - 224) / 2);
+    if (DEFAULT_ANCHOR === "bottom-left") nx = 12;
+    if (DEFAULT_ANCHOR === "bottom-right") nx = Math.max(12, vw - 236);
+    const ny = Math.max(8, vh - 275);
+    petShell.style.transform = "none";
+    petShell.style.bottom = "auto";
+    petShell.style.left = nx + "px";
+    petShell.style.top = ny + "px";
+  };
+
+  // Drag handler (works both inside Android SYSTEM_ALERT_WINDOW and standalone browser)
+  let dragging = false, lastX = 0, lastY = 0, startLeft = 0, startTop = 0;
+
+  canvas.addEventListener("pointerdown", function(e) {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    const rect = petShell.getBoundingClientRect();
+    startLeft = rect.left;
+    startTop = rect.top;
+    if (!hasNative) {
+      petShell.style.transform = "none";
+      petShell.style.bottom = "auto";
+      petShell.style.left = startLeft + "px";
+      petShell.style.top = startTop + "px";
+    }
+    playSfx("boop");
+  });
+
+  window.addEventListener("pointermove", function(e) {
+    const rect = canvas.getBoundingClientRect();
+    eyeX = Math.max(-1, Math.min(1, (e.clientX - (rect.left + rect.width / 2)) / 95));
+    eyeY = Math.max(-1, Math.min(1, (e.clientY - (rect.top + rect.height / 2)) / 95));
+
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    if (hasNative && typeof window.AndroidOverlay.moveBy === "function") {
+      try { window.AndroidOverlay.moveBy(Math.round(dx), Math.round(dy)); } catch (err) {}
+    } else {
+      startLeft = Math.max(0, Math.min(window.innerWidth - 224, startLeft + dx));
+      startTop = Math.max(0, Math.min(window.innerHeight - 255, startTop + dy));
+      petShell.style.left = startLeft + "px";
+      petShell.style.top = startTop + "px";
+      lastX = e.clientX;
+      lastY = e.clientY;
+    }
+  });
+
+  window.addEventListener("pointerup", function() {
+    if (!dragging) return;
+    dragging = false;
+    if (hasNative && typeof window.AndroidOverlay.savePosition === "function") {
+      try { window.AndroidOverlay.savePosition(); } catch (e) {}
+    } else {
+      localStorage.setItem("emo_pos", JSON.stringify({ x: startLeft, y: startTop }));
+    }
+  });
+
+  canvas.addEventListener("dblclick", function() {
+    toggleDrawer();
+  });
+
+  window.saveNote = function() {
+    const topic = document.getElementById("topicInp").value.trim() || "General Study";
+    const text = document.getElementById("noteInp").value.trim();
+    if (!text) {
+      noteOut.textContent = "Type a study note first.";
+      return;
+    }
+    const notes = JSON.parse(localStorage.getItem("emo_notes") || "[]");
+    notes.unshift({ topic, text, ts: new Date().toLocaleString() });
+    localStorage.setItem("emo_notes", JSON.stringify(notes.slice(0, 60)));
+    document.getElementById("noteInp").value = "";
+    setMode("study");
+    noteOut.textContent = "Saved under [" + topic + "]. Total notes: " + notes.length;
+  };
+
+  window.exportMd = function() {
+    const notes = JSON.parse(localStorage.getItem("emo_notes") || "[]");
+    const md = notes.map(n => "## [" + n.ts + "] " + n.topic + "\n" + n.text + "\n").join("\n") || "# EMO Notes\nNo notes yet.";
+    const blob = new Blob([md], { type: "text/markdown" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "gemini_notebook_export.md";
+    a.click();
+    noteOut.textContent = "Exported gemini_notebook_export.md.";
+  };
+
+  window.askGemini = function(isSearch) {
+    const q = document.getElementById("noteInp").value.trim() || document.getElementById("topicInp").value.trim() || "Study help";
+    const notes = JSON.parse(localStorage.getItem("emo_notes") || "[]").slice(0, 5);
+    const ctxNotes = notes.map(n => "[" + n.topic + "] " + n.text).join(" | ");
+    const prompt = (isSearch ? "Search: " : "") + q + (ctxNotes ? " (Notes: " + ctxNotes + ")" : "");
+    const a = document.createElement("a");
+    a.href = "https://gemini.google.com/app?q=" + encodeURIComponent(prompt);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.click();
+  };
+
+  function rrect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function drawShades(cx, cy, t) {
+    ctx.strokeStyle = "#1b263b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 56, cy - 12);
+    ctx.lineTo(cx + 56, cy - 12);
+    ctx.stroke();
+
+    for (const sx of [-48, 8]) {
+      ctx.fillStyle = "#090d16";
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2.5;
+      rrect(cx + sx, cy - 18, 40, 26, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      const shift = (Math.sin(t * 2.5) * 0.5 + 0.5) * 14;
+      ctx.strokeStyle = "#b5ffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + sx + 6 + shift, cy + 4);
+      ctx.lineTo(cx + sx + 15 + shift, cy - 14);
+      ctx.stroke();
+    }
+  }
+
+  let lastDraw = 0;
+  function draw(now) {
+    const interval = eco ? 42 : 20;
+    if (now - lastDraw >= interval) {
+      lastDraw = now;
+      if (mode !== "idle" && modeUntil > 0 && now > modeUntil) {
+        setMode("idle");
+      }
+      if (focusEnd > now) {
+        const rem = Math.max(0, Math.floor((focusEnd - now) / 1000));
+        const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+        const ss = String(rem % 60).padStart(2, "0");
+        speechTag.textContent = "[" + mm + ":" + ss + "] Focus Sprint ⏱️";
+      }
+      if (now >= nextBlink) {
+        blinkUntil = now + 130;
+        nextBlink = now + 2600 + Math.random() * 2800;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const t = now * 0.001;
+      const isDance = mode === "dance";
+      const isWalk = mode === "walk";
+      const bounce = isDance ? -Math.abs(Math.sin(t * 9.5)) * 10 : Math.sin(t * 2.5) * 2.5;
+      const tilt = isDance ? Math.sin(t * 9.5) * 0.14 : eyeX * 0.05;
+      const accent = isDance ? "#ff6b9d" : (mode === "rifle" || mode === "study") ? "#ffd166" : (isWalk || mode === "movie") ? "#ff9f43" : "#4deeea";
+
+      const cx = 120;
+      const cy = 112 + bounce;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+
+      // Shadow under feet
+      ctx.fillStyle = "rgba(18, 36, 56, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(0, 86 - bounce, 44, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Feet
+      const fl = isDance ? Math.sin(t * 10) * 6 : isWalk ? Math.sin(t * 7.5) * 5 : 0;
+      const fr = -fl;
+      ctx.fillStyle = "#0b1726";
+      ctx.strokeStyle = "#3c728c";
+      ctx.lineWidth = 2;
+      rrect(-42, 58 + fl, 34, 20, 8); ctx.fill(); ctx.stroke();
+      rrect(8, 58 + fr, 34, 20, 8); ctx.fill(); ctx.stroke();
+
+      // Torso + glowing chest core
+      ctx.fillStyle = "#0a1624";
+      ctx.strokeStyle = "#2e5c73";
+      rrect(-36, 36, 72, 28, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#072230";
+      ctx.strokeStyle = accent;
+      ctx.beginPath(); ctx.ellipse(0, 50, 9, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.beginPath(); ctx.arc(0, 50, 3.5 + Math.sin(t * 2.5) * 0.8, 0, Math.PI * 2); ctx.fill();
+
+      // Antennas
+      ctx.strokeStyle = "#3c7791";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-32, -52); ctx.lineTo(-40, -68); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(32, -52); ctx.lineTo(40, -68); ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.beginPath(); ctx.arc(-40, -69, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(40, -69, 5, 0, Math.PI * 2); ctx.fill();
+
+      // Head outer shell + inner visor
+      ctx.fillStyle = "#101f30";
+      ctx.strokeStyle = "#4485a3";
+      ctx.lineWidth = 2;
+      rrect(-64, -56, 128, 104, 26); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = "#040911";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      rrect(-54, -44, 108, 80, 19); ctx.fill(); ctx.stroke();
+
+      // Visor scanline
+      const scanY = -36 + ((t * 44) % 64);
+      ctx.strokeStyle = "rgba(19, 56, 77, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-46, scanY); ctx.lineTo(46, scanY); ctx.stroke();
+
+      // Eyes
+      const blink = now < blinkUntil;
+      for (const side of [-26, 26]) {
+        if (isDance) {
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(side, -5, 13, 0.2, Math.PI - 0.2);
+          ctx.stroke();
+        } else if (mode === "rifle" || mode === "walk") {
+          ctx.strokeStyle = "#ff5964";
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          if (side < 0) { ctx.moveTo(side - 12, -12); ctx.lineTo(side + 12, -2); }
+          else { ctx.moveTo(side - 12, -2); ctx.lineTo(side + 12, -12); }
+          ctx.stroke();
+        } else if (blink) {
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(side - 14, -6); ctx.lineTo(side + 14, -6); ctx.stroke();
+        } else {
+          const ex = side + eyeX * 7.5;
+          const ey = -6 + eyeY * 5.5;
+          ctx.fillStyle = accent;
+          rrect(ex - 12, ey - 14, 24, 28, 9); ctx.fill();
+          ctx.fillStyle = "#b5ffff";
+          rrect(ex - 8, ey - 10, 16, 18, 6); ctx.fill();
+          ctx.fillStyle = "#f0fbff";
+          ctx.beginPath(); ctx.arc(ex - 4, ey - 6, 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      if (mode === "rifle" || mode === "walk") {
+        drawShades(0, 0, t);
+      }
+
+      // Mouth
+      if (mode === "movie") {
+        const mh = 2 + Math.abs(Math.sin(t * 8)) * 5;
+        ctx.fillStyle = "#ff85a1";
+        ctx.beginPath(); ctx.ellipse(0, 21, 7, mh, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 18, 10, 0.25, Math.PI - 0.25); ctx.stroke();
+      }
+
+      // Action graphics
+      if (isDance) {
+        const sway = Math.sin(t * 10.5) * 18;
+        ctx.strokeStyle = "#ff6b9d"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-64, 16); ctx.lineTo(-86, -12 - sway); ctx.stroke();
+        ctx.strokeStyle = "#b5ffff";
+        ctx.beginPath(); ctx.moveTo(64, 16); ctx.lineTo(86, -12 + sway); ctx.stroke();
+        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, -10, 70, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = "#ff6b9d";
+        ctx.font = "bold 14px system-ui";
+        const ph = (t * 1.8) % 1;
+        ctx.fillText("♪", -68, -28 - ph * 34);
+        ctx.fillStyle = "#b5ffff";
+        ctx.fillText("♫", 56, -24 - ((ph + 0.5) % 1) * 34);
+      } else if (mode === "rifle") {
+        const pulse = Math.abs(Math.sin(t * 18));
+        const firing = pulse > 0.52;
+        const rx = firing ? -5 * pulse : 0;
+        const ry = firing ? 2.5 * pulse : 0;
+        ctx.strokeStyle = "#232931"; ctx.lineWidth = 11; ctx.lineCap = "butt";
+        ctx.beginPath(); ctx.moveTo(-40 + rx, 34 + ry); ctx.lineTo(76 + rx, -4 + ry); ctx.stroke();
+        ctx.strokeStyle = "#b5ffff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-40 + rx, 34 + ry); ctx.lineTo(76 + rx, -4 + ry); ctx.stroke();
+        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-16, 52); ctx.lineTo(-4 + rx, 23 + ry); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(26, 52); ctx.lineTo(42 + rx, 8 + ry); ctx.stroke();
+        if (firing) {
+          ctx.fillStyle = "#ff9f43";
+          ctx.beginPath(); ctx.arc(84 + rx, -7 + ry, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#f0fbff";
+          ctx.beginPath(); ctx.arc(84 + rx, -7 + ry, 6, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (isWalk) {
+        const stride = Math.sin(t * 7.5) * 10;
+        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 12, 74, 48, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        rrect(-14, 38, 28, 16, 4); ctx.fill();
+        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-64, 16); ctx.lineTo(-80, 40 + stride * 0.4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(64, 16); ctx.lineTo(80, 40 - stride * 0.4); ctx.stroke();
+      } else if (mode === "study") {
+        ctx.fillStyle = "#f1faee"; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2;
+        rrect(24, 24, 42, 46, 5); ctx.fill(); ctx.stroke();
+        const px = 32 + (Math.sin(t * 14) * 0.5 + 0.5) * 20;
+        ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(px + 10, 20); ctx.lineTo(px, 38); ctx.stroke();
+      } else if (mode === "movie") {
+        ctx.fillStyle = "#ff5964"; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2;
+        rrect(28, 30, 36, 38, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath(); ctx.arc(38, 28, 5, 0, Math.PI * 2); ctx.arc(48, 26, 5, 0, Math.PI * 2); ctx.arc(56, 29, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (mode === "cad") {
+        ctx.fillStyle = "#051c2e"; ctx.strokeStyle = "#b5ffff"; ctx.lineWidth = 2;
+        rrect(-46, 22, 92, 44, 6); ctx.fill(); ctx.stroke();
+        const rx = Math.cos(t * 2.5) * 14;
+        ctx.strokeStyle = "#ffd166";
+        ctx.strokeRect(-rx - 10, 32, (rx + 10) * 2, 22);
+      }
+
+      ctx.restore();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  syncButtons();
+  applyBrowserAnchor();
+  if (!IS_TRANSPARENT) {
+    document.documentElement.style.background = "#06101d";
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
