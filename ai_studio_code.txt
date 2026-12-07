@@ -1,0 +1,18 @@
+EmoCompanionAndroid/
+├── .github/
+│   └── workflows/
+│       └── build-apk.yml
+├── settings.gradle.kts
+├── build.gradle.kts
+└── app/
+    ├── build.gradle.kts
+    └── src/
+        └── main/
+            ├── AndroidManifest.xml
+            └── java/com/emo/companion/
+                ├── EmoPrefsAndNotes.kt
+                ├── EmoOverlayView.kt
+                ├── EmoOverlayService.kt
+                ├── BootLaunchActivity.kt
+                ├── BootReceiver.kt
+                └── MainActivity.kt
